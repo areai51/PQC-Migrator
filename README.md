@@ -54,20 +54,38 @@ node skills/pqc-audit/scripts/pqc.mjs validate /path/to/repo   # exit 0 pass · 
 
 The severities rank quantum exposure:
 - **critical**: committed private keys.
-- **high**: Shor-breakable key exchange and encryption, which are exposed to harvest-now-decrypt-later today, plus broken ciphers.
-- **medium**: classical signatures, legacy TLS, weak hashes, and Kyber drafts.
+- **high**: Shor-breakable key exchange and encryption, which are exposed to harvest-now-decrypt-later today; TLS configs capped at ≤ 1.2 or legacy cloud TLS policies, which can never negotiate a PQ key exchange; and broken ciphers.
+- **medium**: classical signatures, SSL/TLS 1.0/1.1, weak hashes, pre-standard Kyber/Dilithium/SPHINCS+, and runtimes too old for default hybrid TLS.
 - **low**: AES-128 and non-hybrid ML-KEM.
+
+Each finding is also tagged with a scope: `code`, or `test/example` for tests, fixtures, examples and docs. Code tasks come first within each severity.
+
+### What it detects
+- Usage across JS/TS, Python, Go, Java/Kotlin, C#, C/C++, PHP, Ruby, Swift and Rust: key generation, encryption, signing and key agreement.
+- Config files: nginx, Apache, HAProxy, Caddy, Envoy, OpenSSL, SSH, Kubernetes ingress, Terraform (KMS, Key Vault, ELB policies) and Java security properties.
+- The key algorithm inside committed X.509 certificates and PEM public keys, which the scanner parses.
+- Committed private keys, only when the PEM armor wraps a real key body, so regexes, templates and redaction fixtures don't count.
+- Runtime versions in Dockerfiles, `.nvmrc`, `.go-version` and `.tool-versions` that predate default hybrid TLS.
+
+### What it skips
+- Comment-only lines.
+- Lines that disable an algorithm (`!MD5`, `-TLSv1`, `no-tlsv11`, `disabledAlgorithms=`).
+- The classical parts of TLS ≤ 1.2 cipher-suite names.
+- Hybrid groups with their classical fallbacks (`X25519MLKEM768:X25519`, `mlkem768x25519-sha256,curve25519-sha256`).
+- SSH key file names (`id_rsa`).
+
+A labeled corpus in `test/corpus.mjs` covers every rule, with true and false cases per ecosystem. `npm test` runs it.
 
 `pqc-fix` takes the open tasks in severity order. For each one it applies the fix, runs the project's tests and `validate --task`, and retries up to 3 times. It blocks, with a note in `tasks.md`, anything that needs a human decision: committed keys, new dependencies, breaking changes for external peers, accepted-risk waivers. It finishes with a full `validate`. You can limit it with `--task T-003` or `--severity critical,high`.
 
-False positives and accepted risk go in `.pqc-waivers.json`. Each waiver needs a reason and may carry an expiry date; see `skills/pqc-audit/SKILL.md`.
+False positives and accepted risk go in `.pqc-waivers.json`. Each waiver needs a reason and may carry an expiry date and a `match` substring that limits it to specific lines; see `skills/pqc-audit/SKILL.md`.
 
 ## Remediation basis
 
 `skills/pqc-audit/references/remediation.md` maps each finding to its fix:
 - ML-KEM (FIPS 203), with the hybrid `X25519MLKEM768` for TLS.
 - ML-DSA (FIPS 204), and SLH-DSA (FIPS 205) for long-lived roots.
-- Runtime versions that enable hybrid key exchange by default.
+- Runtime versions that enable hybrid key exchange by default (OpenSSL 3.5, Go 1.24/1.26, Node 22.20/24.5, with ML-DSA/ML-KEM APIs from Node 24.6/24.7, JDK 24/27, .NET 10, pyca/cryptography 48, OpenSSH 10).
 - Per-ecosystem recipes.
 
 Sources:
@@ -77,7 +95,7 @@ Sources:
 
 ## Limits
 
-This is a pattern scanner. It cannot see crypto behind indirection, in binary dependencies, or in infrastructure outside the repo: load balancers, KMS, HSMs, CAs. The skill tells the agent to call those out. A passing validator means the classical patterns are gone; whether the replacement is correct still depends on your tests and on interop with real peers.
+This is a line-oriented pattern scanner, not a data-flow analyzer. It cannot see crypto behind indirection, in binary dependencies, or in infrastructure outside the repo: load balancers, KMS, HSMs, CAs. The skill tells the agent to call those out. A passing validator means the classical patterns are gone; whether the replacement is correct still depends on your tests and on interop with real peers.
 
 ## Development
 

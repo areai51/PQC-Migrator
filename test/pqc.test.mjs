@@ -84,9 +84,72 @@ test('hybrid group with classical fallback on the same line is the fix, not a fi
 
 test('committed PEM key yields only the private-key task', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-pem-'));
-  fs.writeFileSync(path.join(dir, 'k.pem'), '-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAK\n-----END RSA PRIVATE KEY-----\n');
+  fs.writeFileSync(path.join(dir, 'k.pem'), `-----BEGIN RSA PRIVATE KEY-----\n${'MIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu'.repeat(3)}\n-----END RSA PRIVATE KEY-----\n`);
   fs.writeFileSync(path.join(dir, 'pub.pem'), '-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEA\n-----END RSA PUBLIC KEY-----\n');
   assert.equal(run(dir, 'scan').status, 0);
   const hits = [...new Set(load(dir).findings.map((f) => `${f.rule}@${f.file}`))].sort();
   assert.deepEqual(hits, ['private-key@k.pem', 'rsa@pub.pem']);
+});
+
+test('labeled corpus: every case gets exactly its expected rules, and every rule is covered', async () => {
+  const { CASES } = await import('./corpus.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-corpus-'));
+  const byFile = new Map();
+  const where = CASES.map(([file, text]) => {
+    if (!byFile.has(file)) byFile.set(file, []);
+    byFile.get(file).push(text);
+    return `${file}:${byFile.get(file).length}`;
+  });
+  for (const [file, lines] of byFile) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), `${lines.join('\n')}\n`);
+  }
+  assert.equal(run(dir, 'scan').status, 0);
+  const { findings, rules } = load(dir);
+  const got = new Map();
+  for (const f of findings) got.set(`${f.file}:${f.line}`, [...(got.get(`${f.file}:${f.line}`) || []), f.rule]);
+  const wrong = CASES.map(([, text, want], i) => {
+    const have = [...new Set(got.get(where[i]) || [])].sort();
+    return JSON.stringify(have) === JSON.stringify([...want].sort()) ? null : `${where[i]} want [${want}] got [${have}]: ${text}`;
+  }).filter(Boolean);
+  assert.deepEqual(wrong, []);
+  const covered = new Set(CASES.flatMap(([, , want]) => want));
+  for (const r of rules) if (r.id !== 'private-key') assert.ok(covered.has(r.id), `no corpus case for rule ${r.id}`);
+});
+
+test('scanner never excludes the repo it was copied into or sits next to (fail-open)', () => {
+  // Copied into the repo as <repo>/scripts/pqc.mjs: its parent folder is the repo root, not a skill dir.
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-inrepo-'));
+  fs.mkdirSync(path.join(repo, 'scripts'));
+  fs.copyFileSync(SCRIPT, path.join(repo, 'scripts', 'pqc.mjs'));
+  fs.writeFileSync(path.join(repo, 'app.js'), "crypto.generateKeyPairSync('rsa');\n");
+  const r1 = spawnSync(process.execPath, [path.join(repo, 'scripts', 'pqc.mjs'), 'scan', '.'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(r1.status, 0);
+  assert.deepEqual(load(repo).findings.map((f) => `${f.rule}@${f.file}`), ['rsa@app.js']);
+
+  // Script at <tmp>/tool/pqc.mjs scanning <tmp>/repo: the script's parent's parent contains the repo.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-sibling-'));
+  fs.mkdirSync(path.join(tmp, 'tool'));
+  fs.mkdirSync(path.join(tmp, 'repo'));
+  fs.copyFileSync(SCRIPT, path.join(tmp, 'tool', 'pqc.mjs'));
+  fs.writeFileSync(path.join(tmp, 'repo', 'app.js'), "crypto.generateKeyPairSync('rsa');\n");
+  assert.equal(spawnSync(process.execPath, [path.join(tmp, 'tool', 'pqc.mjs'), 'scan', 'repo'], { cwd: tmp }).status, 0);
+  assert.equal(load(path.join(tmp, 'repo')).findings.length, 1);
+});
+
+test('validate refuses to pass when nothing is scannable but the baseline has tasks', () => {
+  const dir = copyFixture('vuln');
+  run(dir, 'scan');
+  for (const e of fs.readdirSync(dir)) if (e !== 'pqc-audit') fs.rmSync(path.join(dir, e), { recursive: true });
+  assert.equal(run(dir, 'validate').status, 2);
+});
+
+test('waiver "match" narrows a waiver to matching lines only', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-match-'));
+  fs.writeFileSync(path.join(dir, 'ws.js'), "const accept = crypto.createHash('sha1').update(key + GUID);\nconst sig = crypto.createHash('md5');\n");
+  fs.writeFileSync(path.join(dir, '.pqc-waivers.json'), JSON.stringify([
+    { rule: 'weak-hash', path: 'ws.js', match: "createHash('sha1')", reason: 'RFC 6455 Sec-WebSocket-Accept mandates SHA-1' },
+  ]));
+  run(dir, 'scan');
+  assert.deepEqual(load(dir).findings.map((f) => f.line), [2]);
 });

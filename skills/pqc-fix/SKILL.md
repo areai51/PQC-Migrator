@@ -30,9 +30,10 @@ Take open tasks in `tasks.md` order (critical → high → medium → low), with
 
 1. **Read** the task's locations, its `Fix` line, and the matching recipe in `../pqc-audit/references/remediation.md`. Open the code and understand what the crypto is *for*: transport, storage, tokens, signatures, or checksums.
 2. **Classify** the task:
-   - **False positive.** A comment, docs, a test vector, a non-security checksum, or an unrelated identifier. Add a waiver to `.pqc-waivers.json` with a specific reason. Don't contort code to dodge the regex.
+   - **False positive.** Docs, a test vector, a protocol-mandated or non-security hash, or an unrelated identifier. Add a waiver to `.pqc-waivers.json` with a specific reason. Use `match` to waive a single line when the same file has real uses. Don't contort code to dodge the regex.
+   - **Test/example scope.** Tasks tagged `test/example` usually exercise the classical algorithm on purpose: a KAT vector, or a fixture cert for a TLS test. Waive them by path. Update a test only when the code it covers changed algorithm in this run.
    - **Needs a human decision.** Mark it blocked (step 6) instead of changing it. This applies to:
-     - Committed private keys. Rotating the key and rewriting git history are destructive and outward-facing. Block every task on that key file together.
+     - Committed private keys in `code` scope. Rotating the key and rewriting git history are destructive and outward-facing. Block every task on that key file together. Self-signed keys under test fixtures that never protected anything real can be waived with that reason instead.
      - A new dependency, or a major runtime or toolchain upgrade.
      - A wire- or format-breaking change for external peers (other services, mobile clients, partners, HSM/KMS/CA, browsers) where you can't keep the old path working at the same time.
      - Accepted-risk waivers. These need the user's approval and an `expires` date.
@@ -42,7 +43,8 @@ Take open tasks in `tasks.md` order (critical → high → medium → low), with
    - Keep compatibility. Verify old *and* new formats, and issue the new one. Tag stored ciphertexts and signatures with an algorithm id.
    - Route crypto through one module where the repo already has one, or where several tasks touch the same concern. Don't patch call sites one by one.
    - For long-lived roots, firmware and code signing, use SLH-DSA. Don't deploy ML-KEM alone.
-   - Use only crypto APIs that exist in the project's pinned runtime and library versions. If the fix needs a newer one, block the task (see step 2). If nothing is pinned (no manifest, lockfile, `engines`, or toolchain file), target the installed runtime, and write the minimum version the fix needs as a note under the task (`  - REQUIRES: Node >= 24.5`). Also list it in the final report.
+   - Use only crypto APIs that exist in the project's pinned runtime and library versions. If the fix needs a newer one, block the task (see step 2). If nothing is pinned (no manifest, lockfile, `engines`, or toolchain file), target the installed runtime, and write the minimum version the fix needs as a note under the task (`  - REQUIRES: Node >= 24.7`). Also list it in the final report. Before using an API, check it exists in the installed runtime, e.g. `node -e "crypto.generateKeyPairSync('ml-kem-768')"` or `python -c "from cryptography.hazmat.primitives.asymmetric import mlkem"`.
+   - TLS tasks (`tls13-disabled`, `ecdh`/`x25519` in a groups setting, `runtime-no-pq`, `cloud-tls-policy`) are usually config edits or version bumps. Remove the ≤1.2 cap rather than raising the minimum, unless every peer supports TLS 1.3.
 4. **Prove** the fix:
    ```bash
    <project test command>
@@ -58,7 +60,7 @@ Take open tasks in `tasks.md` order (critical → high → medium → low), with
 Don't stop the loop because one task is blocked. Move on to the next one.
 
 ## Finish
-1. Run the full test suite and `node "$PQC" validate`. Validation fails if a task is still open, a **new** finding has appeared (a regression the fixes introduced), or a waiver has expired. Fix any new findings before reporting.
+1. Run the full test suite and `node "$PQC" validate`. Validation fails if a task is still open, or a **new** finding has appeared (a regression the fixes introduced). Fix any new findings before reporting. Expired waivers stop applying, so their findings reappear as open. If `validate` prints a rules-version note, the scanner was upgraded since the baseline: tell the user, and don't count newly detectable crypto as a regression.
 2. Report to the user, quoting the real validator summary line:
    - Fixed, waived, blocked and still-open counts.
    - Each blocked task, with the decision it needs.
