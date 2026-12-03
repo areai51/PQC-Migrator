@@ -6,21 +6,33 @@ It works with **Claude Code** (as a plugin), **pi** (as a package), and any agen
 
 ## Install
 
-**Claude Code**
+**skills.sh (any supported agent)**
 ```bash
-/plugin marketplace add <path-or-git-url-of-this-repo>
+npx skills add areai51/PQC-Migrator
+# or: npx skills add https://github.com/areai51/PQC-Migrator
+```
+This installs the `pqc-audit` and `pqc-fix` skills and configures them for your agent. The skills.sh CLI is documented at [skills.sh/docs/cli](https://skills.sh/docs/cli).
+
+**Claude Code (plugin)**
+```bash
+/plugin marketplace add areai51/PQC-Migrator
 /plugin install pqc-audit@pqc-audit
 # then: /pqc-audit:pqc-audit   (audit + tasks)
 #       /pqc-audit:pqc-fix     (work through tasks until the validator passes)
 ```
+To update later, run `/plugin marketplace update pqc-audit`.
 
 **pi**
 ```bash
-pi install <path-or-git-url-of-this-repo>     # package.json declares "pi": { "skills": ["./skills"] }
+pi install https://github.com/areai51/PQC-Migrator    # package.json declares "pi": { "skills": ["./skills"] }
 # then: /skill:pqc-audit, /skill:pqc-fix   or ask in natural language
 ```
 
-**Other agents**: copy **both** `skills/pqc-audit/` and `skills/pqc-fix/`, as sibling folders, into the agent's skills directory (e.g. `~/.codex/skills/`, `.cursor/skills/`, `~/.agents/skills/`), or point the agent at `skills/pqc-audit/SKILL.md`.
+**Other agents (manual)**: clone the repo and copy **both** `skills/pqc-audit/` and `skills/pqc-fix/`, as sibling folders, into the agent's skills directory (e.g. `~/.codex/skills/`, `.cursor/skills/`, `~/.agents/skills/`), or point the agent at `skills/pqc-audit/SKILL.md`.
+
+```bash
+git clone https://github.com/areai51/PQC-Migrator.git
+```
 
 **No agent / CI**
 ```bash
