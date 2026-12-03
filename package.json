@@ -1,0 +1,37 @@
+{
+  "name": "pqc-audit",
+  "version": "1.0.0",
+  "description": "Audit a repo for post-quantum cryptography risks (RSA, ECC, DH, legacy TLS, Kyber drafts), produce a report and remediation tasks, fix them with a validated loop (pqc-fix), and validate the results.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "agent-skill",
+    "claude-code",
+    "post-quantum",
+    "pqc",
+    "ml-kem",
+    "ml-dsa",
+    "security-audit"
+  ],
+  "bin": {
+    "pqc-audit": "skills/pqc-audit/scripts/pqc.mjs"
+  },
+  "files": [
+    "skills",
+    ".claude-plugin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "pqc-audit",
+  "version": "1.0.0",
+  "description": "Audit a repo for post-quantum cryptography risks (RSA, ECC, DH, legacy TLS, Kyber drafts), produce a report and remediation tasks, fix them with a validated loop (pqc-fix), and validate the results.",
+  "keywords": [
+    "security",
+    "post-quantum",
+    "cryptography",
+    "audit"
+  ],
+  "license": "MIT"
+}

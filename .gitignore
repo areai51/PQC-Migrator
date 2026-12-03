@@ -1,0 +1,20 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Node
+node_modules/
+npm-debug.log*
+*.tgz
+
+# Env / secrets
+.env
+.env.*
+
+# Scan output when the audit is run on this repo (root only — skills/pqc-audit/ must stay tracked)
+/pqc-audit/
+
+# Legacy Gemini CLI backup (superseded by skills/)
+pqc-migration-agent.zip

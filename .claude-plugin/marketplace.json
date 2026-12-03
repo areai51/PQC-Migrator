@@ -1,0 +1,14 @@
+{
+  "name": "pqc-audit",
+  "description": "Post-quantum cryptography audit plugin for coding agents.",
+  "owner": {
+    "name": "pqc-audit maintainers"
+  },
+  "plugins": [
+    {
+      "name": "pqc-audit",
+      "source": "./",
+      "description": "Post-quantum cryptography audit, remediation tasks, and validators."
+    }
+  ]
+}
